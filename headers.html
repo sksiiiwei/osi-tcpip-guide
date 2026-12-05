@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Заголовки протоколов — Ethernet, IP, TCP, UDP, ICMP, DNS</title>
+<meta name="description" content="Интерактивные схемы заголовков Ethernet, 802.1Q, ARP, IPv4, IPv6, TCP, UDP, ICMP, DNS, TLS. Рукопожатие TCP, состояния, флаги.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="headers">
+<main>
+<div class="wrap">
+  <header class="page-head">
+    <h1>Заголовки</h1>
+    <p class="lead">Заголовок — это «шапка» с инструкциями для того, кто будет читать эту часть пакета. Здесь разобраны все, что встречаются в повседневной работе: каждое поле кликабельно и объяснено.</p>
+  </header>
+
+  <div class="with-toc" style="margin-top:36px">
+    <aside class="toc" id="toc" aria-label="На странице"></aside>
+    <div data-toc>
+      <section class="block prose" style="margin-top:0">
+        <h2 id="how" data-short="Как читать схемы">Как читать схемы</h2>
+        <p>Схемы нарисованы так же, как в RFC и учебниках: строки по 32 бита (4 байта), отсчёт слева направо и сверху вниз. Ширина клетки пропорциональна размеру поля в битах. Клетка с косой штриховкой — поле переменной длины. <b>Нажмите на любое поле</b>, чтобы увидеть, что оно значит.</p>
+        <div class="callout tip"><b>Порядок в кадре</b><p>Пакет на проводе — это последовательность заголовков от самого внешнего к самому внутреннему:<br><code>Ethernet (14) → [VLAN (4)] → IP (20) → TCP (20+) → TLS (5) → данные → FCS (4)</code><br>Прочитать пакет — значит идти по этой цепочке: EtherType говорит, что за Ethernet идёт IP; поле Protocol в IP — что за ним TCP; Data Offset в TCP — где заканчивается TCP-заголовок.</p></div>
+        <div class="callout nuance"><b>Порядок байт</b><p>Все многобайтовые поля в сетевых заголовках записаны <b>старшим байтом вперёд</b> (big-endian). Порт 443 = 0x01BB — в пакете это байты <code>01 bb</code>. Поэтому в hex-дампе число читается как есть.</p></div>
+      </section>
+      <div id="protocols"></div>
+      <section class="block prose">
+        <h2 id="http" data-short="HTTP (текст)">HTTP-запрос <span class="lbadge" data-l="7" style="vertical-align:middle;margin-left:6px">L7</span></h2>
+        <p>Протоколы прикладного уровня часто устроены по-другому: не фиксированные поля, а <b>текст</b>. HTTP/1.1 — построчный. Нажмите на строку.</p>
+        <div id="httpBody"></div>
+        <div class="callout sec"><b>Для ИБ</b><p>Текстовые протоколы (HTTP, SMTP, FTP, Telnet) читаются глазами в любом снифере, включая пароли. Поэтому их заменили шифрованными аналогами. Но и шифрованные протоколы оставляют «метаданные»: кто, с кем, когда, сколько.</p></div>
+        <p style="margin-top:1.4em"><a class="btn primary" href="tools.html">Дальше: инструменты</a></p>
+      </section>
+    </div>
+  </div>
+</div>
+</main>
+<script src="assets/js/glossary.js"></script>
+<script src="assets/js/headers.js"></script>
+<script src="assets/js/common.js"></script>
+</body>
+</html>

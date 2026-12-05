@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Уровни OSI и TCP/IP — подробно</title>
+<meta name="description" content="Каждый уровень моделей OSI и TCP/IP: что делает, какие протоколы, устройства, нюансы и атаки. Демо: сигнал, коммутатор, маршрутизация, TCP против UDP, кодировки.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="layers">
+<main>
+<div class="wrap">
+  <header class="page-head">
+    <h1>Уровни</h1>
+    <p class="lead">Сначала — зачем сеть вообще разделили на уровни и как данные «упаковываются». Затем — каждый уровень по отдельности, с демо, нюансами и атаками.</p>
+  </header>
+
+  <div class="with-toc" style="margin-top:36px">
+    <aside class="toc" id="toc" aria-label="На странице"></aside>
+    <div data-toc>
+
+      <section class="block prose" style="margin-top:0">
+        <h2 id="why" data-short="Зачем уровни">Зачем разделять сеть на уровни</h2>
+        <p>Представьте, что каждая программа сама учится управлять сетевой картой, находить дорогу через интернет, чинить потерянные пакеты и шифровать данные. Браузер, почтовик и игра дублировали бы одно и то же. К тому же, перейдя с Ethernet на Wi-Fi, пришлось бы переписывать всё.</p>
+        <p>Решение — <b>разделение обязанностей</b>. Каждый уровень решает одну задачу, использует услуги уровня ниже и предоставляет услуги уровню выше. Уровни «договариваются» только через узкий, строго описанный интерфейс. Благодаря этому HTTP не знает, идёт ли он по Wi-Fi или оптике, а Ethernet не знает, что внутри — HTTP или SSH.</p>
+        <p>Есть две основные модели:</p>
+        <ul>
+          <li><b>OSI</b> (7 уровней, 1984 г.) — эталонная, учебная, придумана «сверху вниз» как идеальный план. Сегодня служит <i>общим языком</i>: «проблема на третьем уровне».</li>
+          <li><b>TCP/IP</b> (4 уровня) — описание того, что реально построено и работает в интернете. Придумана «снизу вверх» — сначала протоколы, потом модель.</li>
+        </ul>
+        <div class="callout nuance"><b>Зачем тогда учить OSI?</b><p>Потому что по её номерам говорят все: «L2-коммутатор», «L7-файрвол», «атака на L3», «проблема на физике». Это профессиональный жаргон. А понимать, как реально устроено, нужно по TCP/IP.</p></div>
+      </section>
+
+      <section class="block prose">
+        <h2 id="encap" data-short="Инкапсуляция">Инкапсуляция: как данные упаковываются</h2>
+        <p>Когда вы отправляете данные, они проходят по стеку <b>сверху вниз</b>. Каждый уровень добавляет к ним свой <span class="t" data-g="header" tabindex="0">заголовок</span> (а Ethernet ещё и «хвост» — <span class="t" data-g="fcs" tabindex="0">FCS</span>). Этот процесс называется <span class="t" data-g="encap" tabindex="0">инкапсуляцией</span>. На получателе — наоборот, снизу вверх: каждый уровень снимает свой заголовок и отдаёт содержимое выше (<span class="t" data-g="decap" tabindex="0">декапсуляция</span>).</p>
+        <p>Важно: то, что для одного уровня «данные», для нижележащего — просто непрозрачный груз (<span class="t" data-g="payload" tabindex="0">payload</span>). IP не знает и не хочет знать, что лежит в его payload.</p>
+      </section>
+      <div class="hero-fig" style="margin:0 0 0">
+        <div id="encNest"></div>
+        <p class="cap" style="font-size:.88rem;color:var(--muted);margin:12px 2px 0">Реальный запрос, собранный кодом пособия (адреса — из документационных диапазонов). Подробно, по шагам и с hex-дампом — на странице «<a href="packet.html">Путь пакета</a>».</p>
+      </div>
+
+      <section class="block prose">
+        <h3 id="pdu" style="margin-top:2em">Как называются «куски» на каждом уровне</h3>
+        <p>Единица данных на уровне называется <span class="t" data-g="pdu" tabindex="0">PDU</span>. Вот что важно запомнить — и не путать на экзамене и в разговоре:</p>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Уровень</th><th>PDU</th><th>Что внутри / особенности</th></tr></thead>
+          <tbody>
+          <tr><td><span class="lbadge" data-l="7">L5–7</span></td><td><b>Данные</b> (message)</td><td>Запрос HTTP, DNS-вопрос, письмо — то, что хочет передать приложение.</td></tr>
+          <tr><td><span class="lbadge" data-l="4">L4</span></td><td><b>Сегмент</b> (TCP) · <b>датаграмма</b> (UDP)</td><td>Порты + данные. У TCP — ещё номера и подтверждения.</td></tr>
+          <tr><td><span class="lbadge" data-l="3">L3</span></td><td><b>Пакет</b> (packet)</td><td>IP-адреса + TTL + сегмент/датаграмма (или ICMP) внутри.</td></tr>
+          <tr><td><span class="lbadge" data-l="2">L2</span></td><td><b>Кадр</b> (<span class="t" data-g="frame" tabindex="0">frame</span>)</td><td>MAC-адреса + пакет внутри + FCS.</td></tr>
+          <tr><td><span class="lbadge" data-l="1">L1</span></td><td><b>Бит</b> / символ</td><td>Сигнал в кабеле, свете, эфире.</td></tr>
+          </tbody></table></div>
+        <div class="callout nuance"><b>«Пакет» в быту — это что угодно</b><p>В жизни «пакетом» называют всё подряд — и кадр, и сегмент. Строго «пакет» — это PDU 3-го уровня. Ещё путает слово «датаграмма»: так называют PDU UDP, а в старых источниках — и IP-пакет. Когда вам скажут «TCP-пакет» — это неточность, правильно «TCP-сегмент в IP-пакете».</p></div>
+      </section>
+
+      <section class="block" id="stack" style="scroll-margin-top:80px">
+        <h2 id="stack-h" data-short="Уровни по очереди" style="margin-bottom:6px">Уровни по очереди</h2>
+        <p class="muted" style="margin-top:0;max-width:62ch">Нажмите на уровень слева — справа откроется подробное описание с интерактивным демо. Ссылку на конкретный уровень можно скопировать (например, <code>layers.html#l3</code>).</p>
+        <div class="layerview">
+          <div class="side"><p class="models-head">OSI ←→ TCP/IP</p><div id="sideStack"></div></div>
+          <div id="ldetail" class="ldetail"></div>
+        </div>
+      </section>
+
+      <section class="block prose" style="max-width:none">
+        <h2 id="protos" data-short="Где живут протоколы">Где живут протоколы</h2>
+        <p style="max-width:70ch">Сводная таблица: на каком уровне находится протокол и <b>во что он упакован</b>. Обратите внимание на столбец «Лежит в»: он объясняет почти все «нестыковки» моделей.</p>
+        <div class="filterbar"><input type="search" id="protoQ" placeholder="Поиск: dns, udp, 443, туннель…" aria-label="Поиск по протоколам">
+          <div class="chips" id="protoFilter"><button class="chip" data-f="all" aria-pressed="true">все</button><button class="chip" data-f="l2" aria-pressed="false">L2</button><button class="chip" data-f="l3" aria-pressed="false">L3</button><button class="chip" data-f="l4" aria-pressed="false">L4</button><button class="chip" data-f="l5" aria-pressed="false">L5–6</button><button class="chip" data-f="l7" aria-pressed="false">L7</button></div></div>
+        <div class="tbl-wrap"><table><thead><tr><th>Протокол</th><th>Уровень</th><th>Лежит в</th><th>Идентификатор</th><th>Комментарий</th></tr></thead><tbody id="protoBody"></tbody></table></div>
+      </section>
+
+      <section class="block prose">
+        <h2 id="misfit" data-short="Нестыковки моделей">Где модель «ломается»</h2>
+        <p>Модели — упрощение. Реальные протоколы то прыгают между уровнями, то не помещаются ни в один. Вот пять случаев, о которых любят спрашивать.</p>
+
+        <h3>1. ICMP: уровень 3, но без уровня 4</h3>
+        <p>ICMP относят к сетевому уровню, потому что он служит самому IP: сообщает об ошибках и проверяет доступность. Но технически он <b>упакован прямо в IP-пакет</b>: в IP-заголовке Protocol = 1, а следом сразу идёт ICMP-заголовок (тип, код, контрольная сумма). Никакого TCP или UDP между ними, никаких портов. Поэтому структура ping-пакета — <code>Ethernet | IP | ICMP</code>, а не <code>Ethernet | IP | UDP | ICMP</code>. Проверьте на странице «<a href="packet.html">Путь пакета</a>», сценарий «ping».</p>
+        <p>Особый случай — ICMP-ошибки: внутри них лежит <i>цитата</i> начала пакета, из-за которого возникла ошибка (IP-заголовок + 8 байт). Это не «следующий уровень инкапсуляции», а справка «вот о чём я».</p>
+
+        <h3>2. ARP: между L2 и L3</h3>
+        <p>ARP узнаёт MAC по IP, то есть связывает L3 с L2. Но у него нет IP-заголовка: ARP лежит прямо в Ethernet-кадре (EtherType 0x0806). Поэтому его нельзя маршрутизировать — он живёт только в пределах своего сегмента. В учебниках ARP относят то к L2, то к L3, то к «L2.5». Правильный ответ: «это протокол-посредник, сидящий в кадре без IP».</p>
+
+        <h3>3. OSPF в IP, BGP в TCP</h3>
+        <p>Оба — протоколы маршрутизации, функционально «сетевые». Но OSPF упакован прямо в IP (Protocol 89), а BGP — в TCP (порт 179). По формальной классификации «кто в чём лежит» BGP — прикладной протокол, а OSPF — «в уровне IP». Функция и положение в стеке не обязаны совпадать.</p>
+
+        <h3>4. TLS: между L4 и L7</h3>
+        <p>TLS не вписывается чётко. Шифрование данных — L6, установка защищённого сеанса — L5, работает поверх TCP. Единственно верный практический ответ: «TLS находится между TCP и прикладным протоколом (HTTP, SMTP, …)». В TCP/IP его просто относят к прикладному уровню.</p>
+
+        <h3>5. Туннели: пакет внутри пакета</h3>
+        <p>VPN (IPsec, WireGuard, GRE) берёт <i>целый</i> IP-пакет с его заголовками и кладёт как payload в новый IP-пакет (или UDP-датаграмму). Получается, что <b>L3 лежит внутри L3 или L4</b>, а VXLAN вообще кладёт L2-кадр в UDP. «Строго вертикальная лестница» превращается в матрёшку. В Wireshark такие пакеты содержат два комплекта заголовков IP — внешний и внутренний.</p>
+
+        <div class="callout sec"><b>Для ИБ</b><p>Все пять «нестыковок» — и места, где ошибаются правила файрвола и IDS: «разрешить только TCP/UDP» не пропустит ICMP, «заблокировать ICMP» сломает PMTUD, «разрешить 443» пропустит туннель в TLS, а фильтр по портам бессилен против IPsec ESP, где портов нет.</p></div>
+      </section>
+
+      <section class="block prose">
+        <h2 id="compare" data-short="OSI против TCP/IP">OSI против TCP/IP: сводка</h2>
+        <div class="tbl-wrap"><table class="compare">
+          <thead><tr><th></th><th>OSI</th><th>TCP/IP</th></tr></thead>
+          <tbody>
+            <tr><td>Уровней</td><td>7</td><td>4 (в учебниках часто 5: физический и канальный разделяют)</td></tr>
+            <tr><td>Происхождение</td><td>Сначала модель, потом протоколы (ISO)</td><td>Сначала протоколы (ARPANET), потом описание</td></tr>
+            <tr><td>Верхние уровни</td><td>Три отдельных (5, 6, 7)</td><td>Один прикладной</td></tr>
+            <tr><td>Для чего нужна сегодня</td><td>Общий язык, диагностика, обучение</td><td>Описывает реальный интернет</td></tr>
+            <tr><td>Строгость</td><td>Границы чёткие, на практике часто размыты</td><td>Менее формальна, ближе к жизни</td></tr>
+          </tbody></table></div>
+        <div class="callout tip"><b>Пятиуровневая «гибридная» модель</b><p>В курсах (Cisco, большинство вузов) используют компромисс: Физический, Канальный, Сетевой, Транспортный, Прикладной. Номера 1–4 совпадают с OSI, а «прикладной» — склейка L5–L7. Если вам скажут «L7» — это всегда прикладной, независимо от модели.</p></div>
+        <p style="margin-top:1.4em"><a class="btn primary" href="packet.html">Дальше: путь пакета по сети</a></p>
+      </section>
+    </div>
+  </div>
+</div>
+</main>
+<script src="assets/js/glossary.js"></script>
+<script src="assets/js/common.js"></script>
+<script src="assets/js/pktlib.js"></script>
+<script src="assets/js/models.js"></script>
+<script src="assets/js/layers-data.js"></script>
+<script>PKT.renderNested($('#encNest'), PKT.build('http', 0));</script>
+<script src="assets/js/layers.js"></script>
+</body>
+</html>

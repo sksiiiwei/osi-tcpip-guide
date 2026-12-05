@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Путь пакета — инкапсуляция и маршрут</title>
+<meta name="description" content="Настоящий пакет по байтам: пошаговая инкапсуляция и декапсуляция, hex-дамп с подсветкой полей и что меняется на каждом роутере и NAT.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="packet">
+<main>
+<div class="wrap">
+  <header class="page-head">
+    <h1>Путь пакета</h1>
+    <p class="lead">Выберите, что отправляем. Страница соберёт этот пакет <b>по-настоящему</b> — с реальными IP-, TCP/UDP-, ICMP-контрольными суммами и Ethernet FCS — и покажет, как он упаковывается, как идёт через сеть и как распаковывается.</p>
+  </header>
+
+  <div class="chips" id="scChips" style="margin:24px 0 8px" role="group" aria-label="Сценарий"></div>
+  <div class="panel" id="scIntro" style="margin-top:12px"></div>
+
+  <section class="block lab" id="build">
+    <h2 id="s-build" style="margin-bottom:0">1. Упаковка и распаковка</h2>
+    <div class="row" style="justify-content:space-between">
+      <div class="chips" role="group" aria-label="Режим"><button class="chip" id="mEnc" aria-pressed="true">Отправитель: инкапсуляция</button><button class="chip" id="mDec" aria-pressed="false">Получатель: декапсуляция</button></div>
+      <div class="row"><button class="btn sm" id="bPrev">← назад</button><button class="btn sm primary" id="bNext">дальше →</button></div>
+    </div>
+    <div class="steps" id="steps" role="tablist"></div>
+    <div class="lab-top">
+      <div><div class="panel" style="padding:12px"><div id="nest"></div></div></div>
+      <div class="panel" id="stepPanel" aria-live="polite"></div>
+    </div>
+
+    <div>
+      <h3 style="margin:8px 0 6px">Те же данные байт за байтом</h3>
+      <p class="muted" style="margin:0 0 8px;max-width:70ch">Каждый байт окрашен цветом своего уровня. <b>Наведите курсор или нажмите на любой байт</b> — подсветится целое поле и появится его объяснение. Приглушённые байты — то, что на текущем шаге ещё не добавлено (или уже снято).</p>
+      <div class="hexwrap" id="hex"></div>
+      <div id="legend"></div>
+      <div class="fieldinfo empty" id="finfo">Наведите курсор на байт в дампе — здесь появится описание поля.</div>
+    </div>
+  </section>
+
+  <section class="block lab" id="route-sec">
+    <h2 id="s-route" style="margin-bottom:0">2. Путь через сеть: что меняется на каждом звене</h2>
+    <div id="routeLocal" class="callout tip" style="display:none"><b>Этот сценарий не выходит за пределы сегмента</b><p>ARP и ICMP-ответ роутера идут внутри одной L2-сети, поэтому «маршрута» нет. Выберите другой сценарий, например HTTP или ping.</p></div>
+    <div id="routeBox">
+      <p class="muted" style="margin:0;max-width:75ch">Нажимайте на звенья между устройствами. <span style="color:var(--bad);font-weight:600">Красным</span> в дампе отмечены байты, которые изменились по сравнению с предыдущим звеном. Адреса — из документационных диапазонов; шлюз делает NAT.</p>
+      <div class="net" id="net" role="group" aria-label="Схема маршрута"></div>
+      <div class="lab-top" style="margin-top:6px">
+        <div>
+          <div class="panel"><h3 id="hopTitle"></h3><div id="hopTxt"></div><dl class="kv" id="hopKv"></dl></div>
+        </div>
+        <div>
+          <div class="hexwrap" id="hopHex"></div>
+          <div class="fieldinfo empty" id="hopInfo">Наведите курсор на байт.</div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:14px"><button class="btn sm" id="hPrev">← предыдущее звено</button><button class="btn sm primary" id="hNext">следующее звено →</button></div>
+
+      <h3>Кто что читает и меняет</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Устройство</th><th>Читает</th><th>Меняет</th><th>Не трогает</th></tr></thead>
+        <tbody>
+          <tr><td><b>Коммутатор</b> (L2)</td><td>Ethernet: dst MAC (и src MAC, чтобы учиться)</td><td>Ничего (в trunk — добавляет/снимает VLAN-тег)</td><td>IP, TCP, данные</td></tr>
+          <tr><td><b>Роутер</b> (L3)</td><td>Ethernet (свой ли кадр?), IP: dst IP, TTL</td><td>Весь Ethernet-заголовок (MAC, FCS), TTL−1, контрольная сумма IP</td><td>IP-адреса, порты, данные</td></tr>
+          <tr><td><b>NAT / шлюз</b> (L3+L4)</td><td>IP и порты, таблицу соответствий</td><td>Всё, что роутер, <i>плюс</i> src IP, src порт (для ICMP — Identifier), контрольные суммы L4</td><td>Данные приложения</td></tr>
+          <tr><td><b>Stateful-файрвол</b> (L3–L4/L7)</td><td>IP, порты, флаги TCP, состояние соединения; DPI — и payload</td><td>Обычно ничего (или NAT)</td><td>Зашифрованное содержимое</td></tr>
+          <tr><td><b>Получатель</b></td><td>Всё, снизу вверх</td><td>—</td><td>—</td></tr>
+        </tbody></table></div>
+      <div class="callout nuance"><b>Главное правило</b><p><b>MAC-адреса меняются на каждом звене, IP-адреса — нет</b> (кроме NAT). Именно поэтому роутер должен собрать новый кадр, а FCS у каждого звена своя. На странице выше это видно прямо в красных байтах: Destination MAC, Source MAC, TTL, контрольная сумма IP и FCS меняются <i>всегда</i>, а при NAT — ещё и адрес отправителя, порт и контрольная сумма TCP/UDP.</p></div>
+    </div>
+  </section>
+
+  <section class="block prose">
+    <h2 id="s-rest" style="margin-top:0">3. Что почти всегда остаётся за кадром</h2>
+    <ul>
+      <li><b>Ответ идёт обратным путём, но не обязательно тем же.</b> Маршрутизация несимметрична: в интернете путь «туда» и «обратно» часто различается. NAT-таблица шлюза вернёт ответ нужному хосту по порту 40021 → 51514.</li>
+      <li><b>Перед первым пакетом было ещё несколько:</b> DHCP (откуда взялся IP), ARP (MAC шлюза), DNS (IP сервера), TCP-рукопожатие (SYN, SYN-ACK, ACK), для HTTPS — TLS-рукопожатие. Реальная загрузка страницы — десятки пакетов; разбор рукопожатия TCP — на странице «<a href="headers.html#tcp">Заголовки</a>».</li>
+      <li><b>Размер имеет значение.</b> Полезный HTTP-запрос здесь — 74 байта, а на проводе кадр — 132 байта плюс преамбула и пауза. Для маленьких пакетов служебная нагрузка доминирует (накладные расходы). Поэтому передача большого файла эффективна (1460 байт данных на кадр), а поток мелких сообщений — нет.</li>
+      <li><b>Что видит атакующий в сети:</b> всё, что на этой странице не зашифровано. Для HTTP — буквально всё, включая текст запроса. Для HTTPS — Ethernet, IP, TCP заголовки целиком (кто, с кем, когда, сколько) и только содержимое скрыто. Это называется <i>метаданными</i> — и их достаточно для многих выводов.</li>
+    </ul>
+    <p><a class="btn primary" href="headers.html">Дальше: заголовки по полям</a></p>
+  </section>
+</div>
+</main>
+<script src="assets/js/glossary.js"></script>
+<script src="assets/js/common.js"></script>
+<script src="assets/js/pktlib.js"></script>
+<script src="assets/js/packet.js"></script>
+</body>
+</html>

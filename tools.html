@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Инструменты — калькулятор подсетей, MAC, флаги TCP</title>
+<meta name="description" content="Калькулятор IPv4-подсетей, разбор MAC-адреса, конструктор флагов TCP, пошаговая контрольная сумма, справочник портов и фильтры Wireshark.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="tools">
+<main>
+<div class="wrap">
+  <header class="page-head">
+    <h1>Инструменты</h1>
+    <p class="lead">Маленькие рабочие утилиты, которые помогают «пощупать» то, что в учебниках — просто числа. Всё считается прямо в браузере.</p>
+  </header>
+  <div class="with-toc" style="margin-top:32px">
+    <aside class="toc" id="toc" aria-label="На странице"></aside>
+    <div data-toc>
+
+      <section class="block" style="margin-top:0">
+        <h2 id="subnet" data-short="Калькулятор подсетей">Калькулятор подсетей IPv4</h2>
+        <div class="tool">
+          <p class="sub">Введите адрес с префиксом (192.168.1.130/26) или с маской (10.0.0.5 255.255.0.0). Цветом выделено: <span style="color:var(--l3);font-weight:600">сетевая часть</span> и <span style="color:var(--l7);font-weight:600">хостовая часть</span>.</p>
+          <div class="row" style="margin-bottom:12px"><input id="snIn" class="mono" type="text" value="192.168.1.130/26" style="width:280px;max-width:100%" aria-label="Адрес и префикс">
+            <div class="chips"><button class="chip" data-v="192.168.1.130/26">/26</button><button class="chip" data-v="10.0.0.5/8">10/8</button><button class="chip" data-v="172.16.5.9/12">172.16/12</button><button class="chip" data-v="203.0.113.50/24">/24</button><button class="chip" data-v="10.1.1.1/31">/31</button></div></div>
+          <div id="snOut"></div>
+        </div>
+        <div class="callout eli"><b>Простыми словами</b><p>Маска — это «трафарет»: единицы закрывают часть адреса, которая обозначает <i>сеть</i>, нули оставляют часть, которая обозначает <i>хост в этой сети</i>. Если у двух хостов сетевые части совпадают, они в одной подсети и общаются напрямую (по ARP и MAC). Иначе — отправляют шлюзу. Адреса сети (все нули в хостовой части) и broadcast (все единицы) хосту выдать нельзя — поэтому «−2».</p></div>
+      </section>
+
+      <section class="block">
+        <h2 id="mac" data-short="Разбор MAC">Разбор MAC-адреса</h2>
+        <div class="tool">
+          <p class="sub">Принимает любые разделители: <code>08:00:27:5e:9a:11</code>, <code>08-00-27-5E-9A-11</code>, <code>0800.275e.9a11</code>.</p>
+          <div class="row" style="margin-bottom:12px"><input id="mcIn" class="mono" type="text" value="08:00:27:5e:9a:11" style="width:280px;max-width:100%" aria-label="MAC-адрес">
+            <div class="chips"><button class="chip" data-v="ff:ff:ff:ff:ff:ff">broadcast</button><button class="chip" data-v="01:00:5e:00:00:fb">multicast mDNS</button><button class="chip" data-v="3a:7c:11:9e:20:4d">случайный (телефон)</button><button class="chip" data-v="b8:27:eb:12:34:56">Raspberry Pi</button><button class="chip" data-v="33:33:00:00:00:01">IPv6 multicast</button></div></div>
+          <div id="mcOut"></div>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2 id="flags" data-short="Флаги TCP">Конструктор флагов TCP</h2>
+        <div class="tool">
+          <p class="sub">Нажимайте на флаги — получите значение поля и смысл сегмента. Попробуйте «Xmas», «NULL» и «SYN+FIN» — их в нормальном трафике не бывает.</p>
+          <div class="flagbox" id="fgBox"></div>
+          <div class="chips" style="margin:12px 0" id="fgPre"></div>
+          <div id="fgOut" class="res"></div>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2 id="checksum" data-short="Контрольная сумма">Как считается контрольная сумма Интернета</h2>
+        <div class="tool">
+          <p class="sub">Одна и та же схема используется в IPv4, ICMP, TCP, UDP: сложить все 16-битные слова, «завернуть» переполнение и инвертировать. По умолчанию — заголовок IPv4 с обнулённой суммой (известный пример из Википедии, результат <code>b861</code>).</p>
+          <label class="f">16-битные слова в hex (через пробел), поле Checksum = 0000
+            <textarea id="ckIn" class="mono" rows="2" style="width:100%">4500 0073 0000 4000 4011 0000 c0a8 0001 c0a8 00c7</textarea></label>
+          <div id="ckOut" style="margin-top:12px"></div>
+        </div>
+        <div class="callout nuance"><b>Проверка на стороне получателя</b><p>Приёмник складывает <i>все</i> слова, включая контрольную сумму. Если данные целы, после инверсии получается <code>0000</code>. Это быстро и ловит случайные ошибки, но не защищает от умышленной подмены: подставить данные и пересчитать сумму может кто угодно.</p></div>
+      </section>
+
+      <section class="block">
+        <h2 id="ref" data-short="Справочники">Справочники: порты, IP-протоколы, EtherType</h2>
+        <div class="tabs" id="refTabs" role="tablist"><button role="tab" data-t="ports" aria-selected="true">Порты</button><button role="tab" data-t="ipp" aria-selected="false">Номера IP-протоколов</button><button role="tab" data-t="eth" aria-selected="false">EtherType</button></div>
+        <div class="filterbar"><input type="search" id="refQ" placeholder="Поиск: 443, ssh, udp…" aria-label="Поиск"></div>
+        <div class="tbl-wrap"><table><thead id="refHead"></thead><tbody id="refBody"></tbody></table></div>
+      </section>
+
+      <section class="block">
+        <h2 id="filters" data-short="Фильтры Wireshark">Шпаргалка: фильтры по уровням</h2>
+        <p class="muted" style="max-width:70ch">Нажмите на выражение — оно скопируется. Display-фильтры Wireshark вводятся в строку над списком пакетов; фильтры захвата (tcpdump / BPF) — при запуске захвата.</p>
+        <div class="tbl-wrap"><table><thead><tr><th>Уровень</th><th>Что ищем</th><th>Wireshark (display)</th><th>tcpdump / BPF</th></tr></thead><tbody id="fltBody"></tbody></table></div>
+        <p style="margin-top:1.4em"><a class="btn primary" href="security.html">Дальше: взгляд ИБ</a></p>
+      </section>
+    </div>
+  </div>
+</div>
+</main>
+<script src="assets/js/glossary.js"></script>
+<script src="assets/js/common.js"></script>
+<script src="assets/js/tools.js"></script>
+</body>
+</html>

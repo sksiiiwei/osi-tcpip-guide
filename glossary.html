@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Словарь терминов — OSI и TCP/IP</title>
+<meta name="description" content="Короткие объяснения терминов: PDU, кадр, пакет, сегмент, MTU, TTL, NAT, ARP, VLAN и других.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="glossary">
+<main>
+<div class="narrow">
+  <header class="page-head" style="padding-left:0">
+    <h1>Словарь терминов</h1>
+    <p class="lead">Все термины, которые подчёркнуты пунктиром на страницах пособия, в одном месте.</p>
+  </header>
+  <div class="filterbar" style="margin-top:24px"><input type="search" id="gq" placeholder="Поиск по терминам…" aria-label="Поиск"></div>
+  <div id="gl"></div>
+</div>
+</main>
+<script src="assets/js/glossary.js"></script>
+<script src="assets/js/common.js"></script>
+<script>
+(function () {
+  const items = Object.entries(GLOSSARY).sort((a, b) => a[1][0].localeCompare(b[1][0], 'ru'));
+  const gl = document.getElementById('gl'), q = document.getElementById('gq');
+  function draw() {
+    const s = q.value.trim().toLowerCase();
+    const r = items.filter(([k, v]) => !s || (v[0] + ' ' + v[1]).toLowerCase().includes(s));
+    gl.innerHTML = r.length ? r.map(([k, v]) => `<div class="gloss-item" id="${k}"><h3>${v[0]}</h3><p>${v[1]}</p></div>`).join('') : '<p class="muted">Ничего не найдено.</p>';
+  }
+  q.addEventListener('input', draw); draw();
+})();
+</script>
+</body>
+</html>

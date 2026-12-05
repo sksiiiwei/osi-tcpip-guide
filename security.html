@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Взгляд ИБ — атаки по уровням и что они оставляют в трафике</title>
+<meta name="description" content="Атаки и защита по уровням OSI: что можно подделать, что видно наблюдателю, как расследовать инцидент снизу вверх.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="security">
+<main>
+<div class="wrap">
+  <header class="page-head">
+    <h1>Взгляд ИБ</h1>
+    <p class="lead">Зачем защитнику знать модель уровней: она подсказывает, <b>что можно подделать</b>, <b>что это оставит в трафике</b> и <b>какой контроль на каком уровне работает</b>. Материал изложен с защитной стороны: механика, признаки, меры.</p>
+  </header>
+  <div class="with-toc" style="margin-top:32px">
+    <aside class="toc" id="toc" aria-label="На странице"></aside>
+    <div data-toc>
+
+      <section class="block prose" style="margin-top:0">
+        <h2 id="idea" data-short="Главная идея">Главная идея: доверие нигде не «встроено»</h2>
+        <p>Почти каждое поле заголовка, которое выглядит как «идентификация», на самом деле просто <b>заявление отправителя</b>. Сеть не проверяет, что Source MAC действительно принадлежит тому, кто его указал. Не проверяет Source IP. Не проверяет ARP-ответ. Не проверяет DNS-ответ, если только не включено специальное расширение. Вся защита строится поверх — отдельными механизмами.</p>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Уровень</th><th>Что «заявляется»</th><th>Чем подделывается</th><th>Что даёт настоящую уверенность</th></tr></thead>
+          <tbody>
+            <tr><td><span class="lbadge" data-l="2">L2</span></td><td>Source MAC, ARP-ответ</td><td>Одной командой, любой хост в сегменте</td><td>802.1X, DAI + DHCP snooping, MACsec</td></tr>
+            <tr><td><span class="lbadge" data-l="3">L3</span></td><td>Source IP</td><td>Любой отправитель, ответы он не получит</td><td>BCP 38/uRPF, IPsec (аутентификация пакетов)</td></tr>
+            <tr><td><span class="lbadge" data-l="4">L4</span></td><td>Порты, Sequence Number</td><td>Наблюдатель на пути; «слепой» подбор — всё сложнее</td><td>Шифрование и аутентификация выше (TLS), SYN cookies</td></tr>
+            <tr><td><span class="lbadge" data-l="6">L5–6</span></td><td>Сертификат сервера, токен сессии</td><td>Недоверенный CA; кража токена</td><td>Валидация цепочки, HSTS, pinning, CT-логи</td></tr>
+            <tr><td><span class="lbadge" data-l="7">L7</span></td><td>DNS-ответ, поле From, User-Agent, ввод пользователя</td><td>Подбор ID; подмена; любой клиент</td><td>DNSSEC, SPF/DKIM/DMARC, валидация ввода, MFA</td></tr>
+          </tbody></table></div>
+      </section>
+
+      <section class="block">
+        <h2 id="attacks" data-short="Атаки по уровням">Атаки по уровням</h2>
+        <p class="muted" style="max-width:70ch">Для каждой атаки: как работает, <b>что видно в трафике</b> (то, ради чего вы изучаете заголовки), и меры защиты. Нажмите на строку.</p>
+        <div class="filterbar"><input type="search" id="atkQ" placeholder="Поиск: arp, dns, syn, vlan…" aria-label="Поиск по атакам">
+          <div class="chips" id="atkF"><button class="chip" data-f="all" aria-pressed="true">все</button><button class="chip" data-f="1" aria-pressed="false">L1</button><button class="chip" data-f="2" aria-pressed="false">L2</button><button class="chip" data-f="3" aria-pressed="false">L3</button><button class="chip" data-f="4" aria-pressed="false">L4</button><button class="chip" data-f="56" aria-pressed="false">L5–6</button><button class="chip" data-f="7" aria-pressed="false">L7</button></div><span class="muted" id="atkCnt" style="font-size:.9rem"></span></div>
+        <div id="atkList"></div>
+      </section>
+
+      <section class="block prose">
+        <h2 id="observer" data-short="Что видит наблюдатель">Что видит тот, кто слушает трафик</h2>
+        <p>Классический вопрос: «если трафик шифруется, что утекает?». Ответ зависит от того, <i>на каком уровне</i> шифрование.</p>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th></th><th>HTTP</th><th>HTTPS (TLS)</th><th>VPN (WireGuard/IPsec)</th></tr></thead>
+          <tbody>
+            <tr><td>MAC-адреса соседних звеньев</td><td class="pill-ok">видны</td><td>видны</td><td>видны</td></tr>
+            <tr><td>IP-адреса «клиент ↔ сервер»</td><td>видны</td><td>видны</td><td>виден только адрес VPN-сервера</td></tr>
+            <tr><td>Порты и флаги TCP</td><td>видны</td><td>видны</td><td>скрыты внутри туннеля</td></tr>
+            <tr><td>Имя сайта (SNI) / DNS-запрос</td><td>видно</td><td>SNI виден (без ECH); DNS — если не DoH/DoT</td><td>скрыто, если DNS идёт через туннель</td></tr>
+            <tr><td>URL, заголовки, cookie, тело</td><td class="pill-no">видно всё</td><td class="pill-ok">скрыто</td><td class="pill-ok">скрыто</td></tr>
+            <tr><td>Размеры и время пакетов</td><td>видны</td><td>видны (по ним угадывают страницы/видео)</td><td>видны</td></tr>
+          </tbody></table></div>
+        <div class="callout nuance"><b>Метаданные — тоже информация</b><p>Даже без расшифровки наблюдатель знает, <i>кто с кем, когда и сколько</i> общался. Для контрразведки и расследований этого часто достаточно. Поэтому защита — не только «шифровать», но и «не оставлять лишнего».</p></div>
+      </section>
+
+      <section class="block prose">
+        <h2 id="forensics" data-short="Расследование снизу вверх">Расследование инцидента: идём снизу вверх</h2>
+        <p>Классический подход к диагностике и расследованию — идти по уровням от физики к приложению: каждая проверка отсекает целый класс причин.</p>
+        <ol>
+          <li><b>L1 — линк есть?</b> Поднялся ли порт, нет ли ошибок CRC, флэппинга (<code>ethtool</code>, счётчики интерфейса).</li>
+          <li><b>L2 — доходят ли кадры?</b> MAC в таблице коммутатора, ARP-таблица, нет ли дублей MAC/IP, нет ли необычных ARP-ответов (<code>ip neigh</code>, <code>arp</code> в Wireshark).</li>
+          <li><b>L3 — доходят ли пакеты?</b> Адрес, маска, шлюз, маршрут; <code>ping</code>, <code>traceroute</code>; TTL, фрагментация, MTU.</li>
+          <li><b>L4 — что с портами и соединениями?</b> <code>ss -tan</code>: кто слушает; рукопожатия, RST, повторные передачи, аномальные флаги.</li>
+          <li><b>L5–6 — что с шифрованием?</b> Совпадает ли сертификат, версия TLS, нет ли алертов.</li>
+          <li><b>L7 — что делает приложение?</b> Запросы, ответы, коды, журналы.</li>
+        </ol>
+        <div class="callout tip"><b>Правило</b><p>Не «чиним», пока не знаем, на каком уровне ломается. Если <code>ping</code> по IP работает, а по имени нет — проблема на L7 (DNS), а не в сети. Если ping не идёт, а ARP не получает ответа — не ищите причину в приложении.</p></div>
+      </section>
+
+      <section class="block prose">
+        <h2 id="controls" data-short="Меры по уровням">Контроли по уровням: эшелонированная защита</h2>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Уровень</th><th>Что защищаем</th><th>Контроли</th></tr></thead>
+          <tbody>
+            <tr><td><span class="lbadge" data-l="1">L1</span></td><td>Физический доступ</td><td>Замки, пломбы, видеонаблюдение, отключённые порты, MACsec</td></tr>
+            <tr><td><span class="lbadge" data-l="2">L2</span></td><td>Доступ к сегменту</td><td>802.1X, port-security, DHCP snooping, DAI, BPDU guard, сегментация VLAN, отключение DTP</td></tr>
+            <tr><td><span class="lbadge" data-l="3">L3</span></td><td>Маршруты и адреса</td><td>ACL, uRPF/BCP 38, аутентификация протоколов маршрутизации, RPKI, IPsec</td></tr>
+            <tr><td><span class="lbadge" data-l="4">L4</span></td><td>Соединения и порты</td><td>Stateful-файрвол, rate-limit, SYN cookies, закрытие лишних портов, IDS/IPS</td></tr>
+            <tr><td><span class="lbadge" data-l="6">L5–6</span></td><td>Конфиденциальность и подлинность</td><td>TLS 1.2+/1.3, HSTS, управление сертификатами, mTLS, шифрование по умолчанию</td></tr>
+            <tr><td><span class="lbadge" data-l="7">L7</span></td><td>Логика приложений и данные</td><td>WAF, валидация ввода, аутентификация, MFA, DNSSEC, SPF/DKIM/DMARC, обновления</td></tr>
+          </tbody></table></div>
+        <div class="callout sec"><b>Для ИБ: «L7-файрвол»</b><p>Когда говорят «файрвол уровня 7», имеют в виду устройство, которое понимает содержимое протоколов приложений (HTTP-запросы, DNS-имена), а не только порты и адреса. Оно заглядывает дальше — но только если трафик не зашифрован либо файрвол расшифровывает его сам (TLS-инспекция) — что даёт ему обзор, но создаёт собственную точку риска.</p></div>
+        <p style="margin-top:1.4em"><a class="btn primary" href="quiz.html">Проверить себя тестом</a></p>
+      </section>
+    </div>
+  </div>
+</div>
+</main>
+<script src="assets/js/glossary.js"></script>
+<script src="assets/js/common.js"></script>
+<script src="assets/js/security.js"></script>
+</body>
+</html>
